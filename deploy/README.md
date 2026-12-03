@@ -70,15 +70,11 @@ CLI equivalent if the UI lacks it: `bao write auth/kubernetes/role/skills ...`.
 
 ## 4. Cluster - namespace + GHCR pull secret
 
-The `skills` namespace is auto-created by ArgoCD (`CreateNamespace=true`), but the manifests reference `ghcr-pull-secret` (same as directory-service), which is namespace-scoped. Copy it once the namespace exists (wait for the first sync, or `kubectl create namespace skills`):
-
-```bash
-kubectl get secret ghcr-pull-secret -n directory -o json \
-  | jq 'del(.metadata.namespace, .metadata.resourceVersion, .metadata.uid, .metadata.creationTimestamp, .metadata.ownerReferences, .metadata.managedFields, .metadata.annotations)' \
-  | kubectl apply -n skills -f -
-```
-
-Alternative: make the `ghcr.io/monashautomation/skill-tracker` package public (GitHub → org Packages → package settings → Change visibility); the pull secret is then unnecessary but harmless. Note the first push creates the package as private even though the repo is public.
+Nothing to do by hand. The namespace is created by Argo CD, and `ghcr-pull-secret` comes from the
+platform's shared registry login: `ghcrPull: true` in this app's `apps/<name>/app.yaml` in
+central-platform-argocd labels the namespace `ma/ghcr-pull=true`, and the login (OpenBao
+`platform/ghcr`, a bot account with read-only package access) is copied in automatically. The bot
+needs Read on this repo (GitHub team `registry-readers`).
 
 ## 5. DNS
 
