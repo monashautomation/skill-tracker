@@ -57,19 +57,42 @@ ul { padding: 0; list-style: none; }
 .hint { color: var(--muted); font-size: 13px; margin-block: 10px 14px; max-width: 60ch; }
 
 /* header / footer */
-.top { border-bottom: 1px solid var(--line); background: var(--bg); box-shadow: inset 0 -3px 0 -1px var(--accent); }
-.top__in { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; min-height: 64px; }
-.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-.brand__name { font: 600 20px var(--display); color: var(--fg); }
+/* The shared MA top bar (MA-App-UI AppTopBar): same height, placement and colours in every app. */
+.top { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--canvas) 95%, transparent); backdrop-filter: blur(8px); }
+.top__in { display: flex; align-items: center; gap: 16px; height: 64px; padding-inline: 16px; }
+.brand { display: flex; align-items: center; flex-shrink: 0; text-decoration: none; }
 .brand__logo { height: 28px; width: auto; display: block; }
+.brand__mark { display: none; width: 32px; height: 32px; }
+.brand__name { padding-left: 12px; border-left: 1px solid var(--line); font: 600 18px var(--display); color: var(--fg); text-decoration: none; white-space: nowrap; }
 .login__logo { height: 56px; width: auto; }
 .mark { width: 40px; height: 40px; display: block; }
-.nav { display: flex; gap: 22px; margin-right: auto; }
-.nav a, .me a { text-decoration: none; font-size: 15px; color: var(--muted); padding-block: 6px; }
-.nav a:hover, .me a:hover { color: var(--fg); }
-.nav a[aria-current] { color: var(--fg); box-shadow: 0 2px 0 var(--accent); }
-.me { display: flex; align-items: center; gap: 18px; }
+.nav { display: flex; gap: 4px; margin-left: 8px; }
+.nav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; border-radius: 6px; text-decoration: none; font-size: 14px; font-weight: 500; color: var(--fg); }
+.nav a:hover { background: var(--canvas-hi); color: var(--fg); }
+.nav a[aria-current] { background: var(--canvas-hi); font-weight: 600; }
+.me { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
 .me form { margin: 0; }
+.me__btn, .me .linkbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; border-radius: 6px; font-size: 14px; color: var(--fg); text-decoration: none; }
+.me__btn:hover, .me .linkbtn:hover { background: var(--canvas-hi); color: var(--fg); }
+.me .linkbtn { text-decoration: none; }
+.me__icon { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.tabbar { display: none; }
+@media (max-width: 767px) {
+  .nav, .me__who { display: none; }
+  .brand__logo { display: none; }
+  .brand__mark { display: block; }
+  .top__in { gap: 12px; }
+  .me__wide { display: none; }
+  .me__icon { display: block; }
+  /* The same dark bottom bar every MA app has on phones. */
+  .tabbar {
+    position: fixed; inset: auto 0 0 0; z-index: 40; display: flex; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: #231f20; border-top: 1px solid rgb(245 245 247 / 10%);
+  }
+  .tabbar a { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 48px; font-size: 12px; font-weight: 600; color: rgb(245 245 247 / 75%); text-decoration: none; }
+  .tabbar a[aria-current] { color: var(--accent); }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
 .foot { border-top: 1px solid var(--line); padding-block: 16px; }
 .foot__in { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
 .foot__in a { font-size: 13px; color: var(--muted); }
