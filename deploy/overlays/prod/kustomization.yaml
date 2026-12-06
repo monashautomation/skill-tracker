@@ -6,7 +6,7 @@ resources:
 images:
 - name: ghcr.io/monashautomation/skill-tracker
   newName: ghcr.io/monashautomation/skill-tracker
-  newTag: sha-2cfa00617e28fbdbf2bd1ff87958681873730453
+  newTag: sha-65686406ccf9e374c3f28060b3cc86809aa3d726
 replicas:
 - count: 2
   name: skills-web
