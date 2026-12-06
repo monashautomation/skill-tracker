@@ -1,13 +1,12 @@
 from django.urls import path
 
-from . import auth_discord, views
+from . import auth_authentik, views
 
 urlpatterns = [
     path("health/", views.health),
     # auth (open; rate-limited by middleware)
-    path("auth/discord/login/", auth_discord.discord_login),
-    path("auth/discord/callback/", auth_discord.discord_callback),
-    path("auth/whoami/", auth_discord.whoami),
+    path("auth/login/", auth_authentik.api_login),
+    path("auth/whoami/", auth_authentik.whoami),
     # members & points
     path("members/", views.upsert_member),
     path("members/<str:ident>/", views.get_member),

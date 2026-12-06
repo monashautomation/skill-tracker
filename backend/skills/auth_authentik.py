@@ -1,4 +1,8 @@
-"""Authentik OIDC login for the website (hand-rolled authorization-code flow).
+"""Authentik OIDC login (hand-rolled authorization-code flow): the only way to sign in.
+
+Serves the website (Django session) and the training site (`/api/auth/login/`, which ends
+by handing FRONTEND_URL a signed session token). Who someone is comes from Directory by
+their Authentik `sub`; email is never used to match people.
 
 Plain `requests` on purpose: Cloudflare in front of the org's Authentik blocks
 some OIDC client libraries. The redirect URI is built from SITE_URL, never from
@@ -10,13 +14,14 @@ import urllib.parse
 
 import requests
 from django.conf import settings
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .directory import sync_person_by_email
+from .directory import DirectoryError, sync_person_by_email, sync_person_by_sub
+from .middleware import issue_session_token, resolve_session_token
 from .models import Member
 
 log = logging.getLogger(__name__)
@@ -49,20 +54,34 @@ def not_in_directory():
 
 
 def _log_in(request, member: Member, next_url: str = "/", groups=()):
+    issue_token = request.session.pop("issue_token", False)
     request.session.cycle_key()
     request.session["member_id"] = member.pk
     # Authentik groups decide leadership (perms.is_leadership); refreshed every login.
     request.session["ak_groups"] = [str(g) for g in groups if isinstance(g, str)][:200]
     member.last_login_at = timezone.now()
     member.save(update_fields=["last_login_at"])
+    if issue_token and settings.FRONTEND_URL:
+        return HttpResponseRedirect(f"{settings.FRONTEND_URL}#token={issue_session_token(member)}")
     return redirect(next_url)
 
 
 def _member_for_email(email: str) -> Member | None:
-    """Active member by email, pulling them from the directory if not yet synced."""
+    """Dev login only: active member by email, pulling them from the directory if not yet synced."""
     member = Member.objects.filter(email__iexact=email, archived_at__isnull=True).first()
     if not member:
         member = sync_person_by_email(email)
+    return member if member and not member.archived_at else None
+
+
+def _member_for_sub(sub: str) -> Member | None:
+    """Active member for an Authentik sub, fresh from Directory. If Directory can't be asked,
+    the member who signed in with this sub before (still active) gets in."""
+    try:
+        member = sync_person_by_sub(sub)
+    except DirectoryError:
+        log.warning("authentik: directory unavailable; falling back to the stored sub")
+        member = Member.objects.filter(authentik_sub=sub).first()
     return member if member and not member.archived_at else None
 
 
@@ -112,13 +131,37 @@ def callback(request):
             "Authorization": f"Bearer {token.json()['access_token']}"})
         info.raise_for_status()
         claims = info.json()
-        email = (claims.get("email") or "").strip()
+        sub = str(claims.get("sub") or "").strip()
         groups = claims.get("groups") or []
     except (requests.RequestException, ValueError, KeyError):
         log.warning("authentik: code exchange failed")
         return HttpResponse("Login failed. Please try again.", status=502)
-    member = _member_for_email(email) if email else None
+    member = _member_for_sub(sub) if sub else None
     return _log_in(request, member, next_url, groups) if member else not_in_directory()
+
+
+@require_GET
+def api_login(request):
+    """Training site sign-in: the same Authentik flow, ending at FRONTEND_URL#token=<session token>."""
+    if not settings.FRONTEND_URL:
+        return JsonResponse({"error": "FRONTEND_URL is not configured"}, status=503)
+    request.session["issue_token"] = True
+    return login(request)
+
+
+@require_GET
+def whoami(request):
+    """Resolve a training-site session token (X-Auth-Token header). /api/auth/ is outside the
+    token middleware, so the token is checked here."""
+    token = request.headers.get("X-Auth-Token", "")
+    member = resolve_session_token(token) if token else None
+    if not member:
+        return JsonResponse({"error": "not logged in"}, status=401)
+    return JsonResponse({
+        "discord_id": member.discord_id,
+        "display_name": member.display_name or member.discord_username,
+        "is_admin": member.is_admin,
+    })
 
 
 @require_http_methods(["GET", "POST"])

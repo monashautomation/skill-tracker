@@ -102,16 +102,8 @@ def _load_token() -> str:
 
 SKILL_TRACKER_TOKEN = _load_token()
 
-# --- Discord OAuth (training site login) -----------------------------------
-DISCORD_CLIENT_ID = os.environ.get("DISCORD_CLIENT_ID", "")
-DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")  # noqa: S105
-DISCORD_REDIRECT_URI = os.environ.get(
-    "DISCORD_REDIRECT_URI", "http://127.0.0.1:8731/api/auth/discord/callback/"
-)
-# Comma-separated Discord snowflakes auto-promoted to is_admin on login.
-DISCORD_ADMIN_IDS = os.environ.get("DISCORD_ADMIN_IDS", "")
-
-# Where the SPA lives; OAuth callback redirects there with #token=...
+# Where the training site lives; /api/auth/login/ ends there with #token=... after
+# the member signs in with Authentik (the only way in; admins come from Directory).
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "")
 
 # Origins allowed to call the API from a browser.

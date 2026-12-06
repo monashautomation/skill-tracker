@@ -7,7 +7,7 @@ Two auth surfaces:
 - Admin-issued API key (X-API-Key or Authorization: Bearer, sha256-hashed in
   the ApiKey table): acts like the service token, `read` scope is GET-only.
 - Browser session token (django.core.signing, salt "session") issued by the
-  Discord OAuth flow. Sets request.session_member.
+  Authentik sign-in (/api/auth/login/). Sets request.session_member.
 
 Also: per-IP fixed-window rate limiting on /api/auth/ (the AIR-001 lesson:
 expensive endpoints outside the rate-limited prefix get skipped entirely)
