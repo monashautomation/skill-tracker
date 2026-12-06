@@ -16,6 +16,7 @@ import requests
 from django.conf import settings
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_http_methods
@@ -167,4 +168,5 @@ def whoami(request):
 @require_http_methods(["GET", "POST"])
 def logout(request):
     request.session.flush()
-    return redirect("login")
+    # ?signedout stops the login page from signing straight back in.
+    return redirect(f"{reverse('login')}?signedout")
