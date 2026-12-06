@@ -1,3 +1,4 @@
 Django>=6.0,<7.0
 requests>=2.32
 whitenoise>=6.7
+PyJWT[crypto]>=2.10,<3

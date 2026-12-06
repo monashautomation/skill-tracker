@@ -3,7 +3,8 @@ kind: ConfigMap
 metadata:
   name: skills-web-config
 data:
-  DJANGO_ALLOWED_HOSTS: "skills.monashautomation.com"
+  # The in-cluster name lets the Automation Dashboard call the API directly.
+  DJANGO_ALLOWED_HOSTS: "skills.monashautomation.com,skills-web.skills.svc.cluster.local"
   DJANGO_DEBUG: "false"
   SITE_URL: "https://skills.monashautomation.com"
   AUTHENTIK_ISSUER: "https://auth.monashautomation.com/application/o/skills/"
@@ -11,3 +12,7 @@ data:
   SKILLS_EDITOR_POSITIONS: "Lead,Chief,Executive,Manager"
   # Authentik groups that award/approve points (empty = admins only). Set to your leadership group.
   LEADERSHIP_GROUPS: ""
+  # Automation Dashboard "Log engagement": trust the signed-in person's token from the dash
+  # provider (issuer, Client ID; neither is secret).
+  PERSON_TOKEN_ISSUERS: "https://auth.monashautomation.com/application/o/dash/"
+  PERSON_TOKEN_AUDIENCES: "PSpvWIPETMadMADib1Pe2qqhuAnyGtydgTC40sRg"
