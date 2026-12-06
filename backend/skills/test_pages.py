@@ -41,7 +41,17 @@ class PageTests(TestCase):
             r = self.client.get(url)
             self.assertEqual(r.status_code, 302)
             self.assertTrue(r["Location"].startswith("/login/"))
+        # Signed out: straight on to Authentik (keeping where they were going), once.
+        r = self.client.get("/login/?next=/skills/")
+        self.assertEqual((r.status_code, r["Location"]), (302, "/auth/login/?next=%2Fskills%2F"))
+        # Tried in the last two minutes: show the page instead, so nobody loops.
         self.assertContains(self.client.get("/login/"), "Sign in with Monash Automation")
+
+    def test_login_page_after_signing_out_or_an_error_does_not_sign_in_again(self):
+        self.assertContains(self.client.get("/login/?signedout"), "Sign in with Monash Automation")
+        self.assertContains(self.client.get("/login/?error=1"), "Sign in with Monash Automation")
+        r = self.client.post("/auth/logout/")
+        self.assertEqual(r["Location"], "/login/?signedout")
 
     def test_roster_hides_archived_except_admin_toggle(self):
         self.login(self.alice)

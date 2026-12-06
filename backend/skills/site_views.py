@@ -1,5 +1,6 @@
 """Server-rendered website pages. Business rules live in perms.py / services.py; this only adapts forms."""
 import math
+import time
 from decimal import Decimal
 
 import requests
@@ -7,7 +8,9 @@ from django.conf import settings
 from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from . import perms
@@ -127,10 +130,23 @@ def photo(request, pk):
 
 # ------------------------------------------------------------------- pages
 
+AUTO_SIGNIN_WINDOW_S = 120
+
+
 def login_page(request):
+    """Signed out: go straight to Authentik, which returns people already signed in to Monash
+    Automation without a click. Shows the page instead after signing out (?signedout), on an
+    error, or if we tried in the last two minutes (so nobody can loop)."""
     if request.member:
         return redirect("roster")
-    return render(request, "skills/login.html", {"next": request.GET.get("next", "")})
+    next_url = request.GET.get("next", "")
+    now = time.time()
+    recent = now - float(request.session.get("auto_signin_at", 0) or 0) < AUTO_SIGNIN_WINDOW_S
+    if "signedout" not in request.GET and "error" not in request.GET and not recent:
+        request.session["auto_signin_at"] = now
+        target = reverse("auth_login")
+        return redirect(f"{target}?{urlencode({'next': next_url})}" if next_url else target)
+    return render(request, "skills/login.html", {"next": next_url})
 
 
 @login_required_member
