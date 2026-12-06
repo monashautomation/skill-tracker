@@ -157,8 +157,8 @@ form.inline label { flex: 1 1 220px; }
    wide band; the photo is anchored to the top so heads stay in frame, squares crop sideways only. */
 .portrait { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; container-type: size; background: var(--deep); }
 .portrait__mono {
-  position: absolute; inset: 0; display: grid; place-items: center; font: 600 56cqh/1 var(--display);
-  letter-spacing: .02em; color: rgba(245, 245, 247, .9); user-select: none;
+  position: absolute; inset: 0; display: grid; place-items: center; font: 700 38cqh/1 var(--display);
+  letter-spacing: -.02em; color: rgba(245, 245, 247, .82); user-select: none;
   background: linear-gradient(160deg, var(--accent), var(--deep));
 }
 .portrait img {
@@ -170,7 +170,8 @@ form.inline label { flex: 1 1 220px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
 .card {
   position: relative; display: flex; min-height: 232px; overflow: hidden; text-decoration: none; isolation: isolate;
-  background: var(--canvas); border: 1px solid var(--line);
+  background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; color: var(--fg);
+  transition: border-color .15s, background-color .15s;
 }
 .card::before {
   content: ""; position: absolute; inset: 0 0 0 auto; width: 62%; z-index: -2;
@@ -180,14 +181,14 @@ form.inline label { flex: 1 1 220px; }
   content: ""; position: absolute; inset: auto 0 0 0; height: 56%; z-index: -1; pointer-events: none;
   background: linear-gradient(to top, rgba(26, 23, 24, .97) 30%, rgba(26, 23, 24, 0));
 }
-.card:hover { border-color: var(--accent); }
+.card:hover, .card:focus-visible { border-color: var(--accent); color: var(--fg); background-color: var(--canvas-hi); }
 .card__fig {
   position: absolute; top: 0; right: 0; bottom: 0; width: auto; aspect-ratio: 4 / 5; z-index: -2;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 38%); mask-image: linear-gradient(to right, transparent, #000 38%);
 }
 .card__body { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 22px; width: 100%; }
 .card__body .eyebrow { max-width: 58%; }
-.card__name { font-size: 32px; line-height: .98; max-width: 60%; overflow-wrap: anywhere; }
+.card__name { font-size: 30px; line-height: 1; max-width: 58%; overflow-wrap: anywhere; text-wrap: balance; }
 .card .stats { margin-top: auto; }
 .card--archived { border-style: dashed; }
 .card--archived .card__fig, .card--archived .card__name { opacity: .5; }
@@ -207,7 +208,7 @@ form.inline label { flex: 1 1 220px; }
 
 /* profile hero */
 .hero {
-  position: relative; min-height: 460px; overflow: hidden; border: 1px solid var(--line); isolation: isolate;
+  position: relative; min-height: 460px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; isolation: isolate;
   background: var(--canvas); margin-bottom: 24px;
 }
 .hero::after {
