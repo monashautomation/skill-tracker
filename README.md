@@ -66,6 +66,7 @@ come back automatically if they return.
 |---|---|
 | `SITE_URL` | public origin, e.g. `https://skills.monashautomation.com` (redirect URI + CSRF origin) |
 | `AUTHENTIK_ISSUER` / `AUTHENTIK_CLIENT_ID` / `AUTHENTIK_CLIENT_SECRET` | OIDC app (issuer like `https://auth.monashautomation.com/application/o/skills/`) |
+| `PERSON_TOKEN_ISSUERS` / `PERSON_TOKEN_AUDIENCES` | Automation Dashboard actions (`POST /api/dash/v1/engagement/`): the dash provider's issuer and Client ID, so the dashboard can submit a points claim as the signed-in person. Unset = off |
 | `DIRECTORY_API_KEY` / `DIRECTORY_URL` | People Directory access (URL defaults to directory.monashautomation.com) |
 | `SKILLS_EDITOR_POSITIONS` | comma-separated position substrings that may edit others' skills (default `Lead,Chief,Executive,Manager`); directory admins always can |
 | `LEADERSHIP_GROUPS` | comma-separated Authentik group names that can award points to anyone and approve members' point submissions on the website (Points page). Empty = admins only |

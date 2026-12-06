@@ -118,6 +118,11 @@ CORS_ALLOWED_ORIGINS = [
 # --- Website (skills.monashautomation.com) -----------------------------------
 # Public origin; redirect URIs are built from this, never from the request host
 # (the pod sits behind a proxy that does not forward Host).
+# Automation Dashboard actions: trust the signed-in person's Authentik token from these
+# providers (issuer URLs, and their Client IDs). Comma-separated; unset = off.
+PERSON_TOKEN_ISSUERS = [s.strip() for s in os.environ.get("PERSON_TOKEN_ISSUERS", "").split(",") if s.strip()]
+PERSON_TOKEN_AUDIENCES = [s.strip() for s in os.environ.get("PERSON_TOKEN_AUDIENCES", "").split(",") if s.strip()]
+
 SITE_URL = os.environ.get("SITE_URL", "http://127.0.0.1:8000").rstrip("/")
 CSRF_TRUSTED_ORIGINS = [SITE_URL]
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

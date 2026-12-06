@@ -1,12 +1,14 @@
 from django.urls import path
 
-from . import auth_authentik, views
+from . import auth_authentik, dash_api, views
 
 urlpatterns = [
     path("health/", views.health),
     # auth (open; rate-limited by middleware)
     path("auth/login/", auth_authentik.api_login),
     path("auth/whoami/", auth_authentik.whoami),
+    # Automation Dashboard actions (own token check; see dash_api)
+    path("dash/v1/engagement/", dash_api.engagement),
     # members & points
     path("members/", views.upsert_member),
     path("members/<str:ident>/", views.get_member),

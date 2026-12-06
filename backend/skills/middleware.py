@@ -46,7 +46,7 @@ def resolve_session_token(token: str) -> Member | None:
 
 
 class ApiTokenMiddleware:
-    OPEN_PATHS = ("/api/health/", "/api/auth/", "/api/openapi")
+    OPEN_PATHS = ("/api/health/", "/api/auth/", "/api/openapi", "/api/dash/")  # /api/dash/ checks person tokens itself
 
     # fixed-window per-IP limiter for auth endpoints (OAuth exchange is the
     # expensive bit); cleared lazily, fine for a single-process dev box and
