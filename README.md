@@ -18,8 +18,9 @@ action-item points.
   calls; admin-issued API keys (`stk_...`, created at `/api-keys/`, stored
   hashed, shown once) sent as `X-API-Key: <key>` or `Authorization: Bearer <key>`
   with `read` (GET only, else 403) or `write` scope, and they honour
-  `X-Caller-Member` too; browser sessions via Discord OAuth
-  (`/api/auth/discord/`) issue signed session tokens for the training site.
+  `X-Caller-Member` too; the training site signs members in with Authentik
+  (`/api/auth/login/`, the only way in), which ends at `FRONTEND_URL#token=…`
+  with a signed session token sent back as `X-Auth-Token`.
   Checked in that order, else 401. The admin page `/api-keys/` also holds the
   API reference.
 - Every `/api/...` path is also served at `/api/v1/...`.
@@ -47,15 +48,17 @@ action-item points.
 | GET/POST | `/api/action-items/` | list / create meeting action items |
 | PATCH | `/api/action-items/<id>/` | mark done → awards its points once |
 | GET/POST | `/api/role-rules/` | points → Discord role thresholds (admin writes) |
-| GET | `/api/auth/discord/login/` | Discord OAuth start (training site) |
-| GET | `/api/auth/whoami/` | resolve a session token |
+| GET | `/api/auth/login/` | Authentik sign-in for the training site; ends at `FRONTEND_URL#token=…` |
+| GET | `/api/auth/whoami/` | resolve a session token (`X-Auth-Token`) |
 
 Django admin at `/admin/` for manual content management.
 
 ## Website / directory / Authentik
 
 The website logs members in with Authentik (OIDC) and reads who exists, and their
-org positions, from the People Directory. Members removed from the directory, or whose
+org positions, from the People Directory. A member is matched by their Authentik `sub`
+(`GET /api/v1/users/<sub>?by=authentik` in Directory), never by email. Their Discord id
+is taken from Directory only when the member proved it there ("Connect Discord"). Members removed from the directory, or whose
 directory status is `former` or `inactive`, are archived (hidden, never deleted) and
 come back automatically if they return.
 

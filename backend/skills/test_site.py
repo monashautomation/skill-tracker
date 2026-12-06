@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 from django.test import TestCase, override_settings
 
 from skills import auth_authentik, perms
-from skills.directory import DirectoryError, sync_directory, sync_person_by_email
+from skills.directory import DirectoryError, sync_directory, sync_person_by_email, sync_person_by_sub
 from skills.models import Member, MemberSkill, Skill, SkillRating
 
 TOKEN = "test-token-123"  # noqa: S105
@@ -12,7 +12,8 @@ TOKEN = "test-token-123"  # noqa: S105
 
 def person(i, **kw):
     return {"id": f"p{i}", "email": f"u{i}@example.test", "name": f"User {i}", "avatarUrl": "/a.png",
-            "discordUserId": f"d{i}", "discordUsername": f"user{i}", "status": "active",
+            "discordUserId": f"d{i}", "discordUsername": f"user{i}", "discordLinkedAt": "2026-12-01T00:00:00Z",
+            "status": "active",
             "positions": ["Full Member"], **kw}
 
 
@@ -65,6 +66,12 @@ class DirectorySyncTests(TestCase):
         self.assertEqual(Member.objects.get(pk=by_discord.pk).directory_id, "p1")
         self.assertEqual(Member.objects.get(pk=by_email.pk).directory_id, "p2")
 
+    def test_unproven_discord_is_not_taken(self):
+        run_sync([person(1, discordLinkedAt=None)])
+        m = Member.objects.get(directory_id="p1")
+        self.assertIsNone(m.discord_id)
+        self.assertEqual(m.discord_username, "")
+
     def test_discord_collision_does_not_crash(self):
         Member.objects.create(discord_id="d1", directory_id="other")
         run_sync([person(1), person(5, discordUserId="d1"), person(6), person(7)])
@@ -112,6 +119,22 @@ class DirectorySyncTests(TestCase):
                 sync_directory()
         with override_settings(DIRECTORY_API_KEY=""), self.assertRaises(DirectoryError):
             sync_directory()
+
+    def test_sync_person_by_sub_records_sub(self):
+        session = MagicMock()
+        resp = MagicMock(status_code=200)
+        resp.raise_for_status.return_value = None
+        resp.json.return_value = {**person(9), "role": "user", "accountKind": "person"}
+        session.get.return_value = resp
+        with patch("skills.directory._session", return_value=session):
+            m = sync_person_by_sub("sub/9")
+        self.assertEqual((m.directory_id, m.authentik_sub, m.discord_id), ("p9", "sub/9", "d9"))
+        url = session.get.call_args.args[0]
+        self.assertTrue(url.endswith("/api/v1/users/sub%2F9"))
+        self.assertEqual(session.get.call_args.kwargs["params"], {"by": "authentik"})
+        resp.status_code = 404
+        with patch("skills.directory._session", return_value=session):
+            self.assertIsNone(sync_person_by_sub("nobody"))
 
     def test_sync_person_by_email(self):
         roles = {"u9@example.test": {"id": "p9", "name": "Nine", "positions": ["Project Lead"]}}
@@ -223,37 +246,70 @@ class LoginTests(TestCase):
             authorization_endpoint="https://idp.example.test/authorize",
             token_endpoint="https://idp.example.test/token",
             userinfo_endpoint="https://idp.example.test/userinfo")
-        self.m = Member.objects.create(discord_id="1", email="Me@Example.test")
+        self.m = Member.objects.create(discord_id="1", email="Me@Example.test", directory_id="p1")
 
     def start(self):
         r = self.client.get("/auth/login/?next=/people/")
         self.assertIn("redirect_uri=https%3A%2F%2Fskills.example.test%2Fauth%2Fcallback%2F", r["Location"])
         return self.client.session["oauth_state"]
 
-    def callback(self, email, state=None):
+    def callback(self, sub, state=None, directory=None):
+        """Authentik answers with `sub`; Directory (sync_person_by_sub) answers with `directory`,
+        which defaults to this test's member for sub "me"."""
         state = state or self.start()
-        with patch("skills.auth_authentik.requests") as rq:
+        if directory is None:
+            directory = lambda s: self.m if s == "me" else None  # noqa: E731
+        with patch("skills.auth_authentik.requests") as rq, \
+                patch("skills.auth_authentik.sync_person_by_sub", side_effect=directory):
             rq.post.return_value.json.return_value = {"access_token": "t"}
-            rq.get.return_value.json.return_value = {"email": email}
+            rq.get.return_value.json.return_value = {"sub": sub, "email": "ignored@example.test"}
             rq.RequestException = Exception
             return self.client.get(f"/auth/callback/?code=c&state={state}")
 
     def test_login_flow(self):
-        r = self.callback("me@example.test")
+        r = self.callback("me")
         self.assertEqual((r.status_code, r["Location"]), (302, "/people/"))
         self.assertEqual(self.client.session["member_id"], self.m.pk)
 
     def test_bad_state(self):
         self.start()
-        self.assertEqual(self.callback("me@example.test", state="wrong").status_code, 400)
+        self.assertEqual(self.callback("me", state="wrong").status_code, 400)
         self.assertNotIn("member_id", self.client.session)
 
     def test_unknown_and_archived_get_403(self):
-        with patch("skills.auth_authentik.sync_person_by_email", return_value=None):
-            self.assertEqual(self.callback("nobody@example.test").status_code, 403)
+        self.assertEqual(self.callback("nobody").status_code, 403)
         Member.objects.filter(pk=self.m.pk).update(archived_at="2026-01-01T00:00:00Z")
-        with patch("skills.auth_authentik.sync_person_by_email", return_value=None):
-            self.assertEqual(self.callback("me@example.test").status_code, 403)
+        self.m.refresh_from_db()
+        self.assertEqual(self.callback("me").status_code, 403)
+
+    def test_email_alone_never_signs_anyone_in(self):
+        # Same email as the member, but Directory doesn't know this sub.
+        self.assertEqual(self.callback("someone-else").status_code, 403)
+        self.assertNotIn("member_id", self.client.session)
+
+    def test_directory_down_lets_a_known_sub_in(self):
+        Member.objects.filter(pk=self.m.pk).update(authentik_sub="me")
+
+        def down(_sub):
+            raise DirectoryError("down")
+
+        self.assertEqual(self.callback("me", directory=down).status_code, 302)
+        self.assertEqual(self.client.session["member_id"], self.m.pk)
+
+    @override_settings(FRONTEND_URL="https://train.example.test")
+    def test_training_site_login_ends_with_a_token(self):
+        r = self.client.get("/api/auth/login/")
+        self.assertEqual(r.status_code, 302)
+        state = self.client.session["oauth_state"]
+        r = self.callback("me", state=state)
+        self.assertTrue(r["Location"].startswith("https://train.example.test#token="))
+        token = r["Location"].split("#token=", 1)[1]
+        who = self.client.get("/api/auth/whoami/", HTTP_X_AUTH_TOKEN=token)
+        self.assertEqual(who.json()["discord_id"], "1")
+
+    def test_training_site_login_needs_frontend_url(self):
+        with override_settings(FRONTEND_URL=""):
+            self.assertEqual(self.client.get("/api/auth/login/").status_code, 503)
 
     def test_next_is_same_site_only(self):
         self.assertEqual(auth_authentik._safe_next("//evil.test"), "/")

@@ -30,6 +30,9 @@ class Member(models.Model):
     last_login_at = models.DateTimeField(null=True, blank=True)
     # People Directory link: source of truth for who exists and their org roles.
     directory_id = models.CharField(max_length=64, unique=True, blank=True, null=True)
+    # Authentik `sub` (the member's identity everywhere), recorded at sign-in so a member can
+    # still sign in while Directory is unreachable.
+    authentik_sub = models.CharField(max_length=255, unique=True, blank=True, null=True)
     status = models.CharField(max_length=20, default="active")
     positions = models.JSONField(default=list, blank=True)
     # Set when removed from the directory; archived members are hidden, never deleted.

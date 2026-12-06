@@ -26,7 +26,7 @@ from skills.services import grade_quiz, points_total, role_for_member
 TEST_TOKEN = "test-token-123"  # noqa: S105
 
 
-@override_settings(SKILL_TRACKER_TOKEN=TEST_TOKEN, DISCORD_ADMIN_IDS="999")
+@override_settings(SKILL_TRACKER_TOKEN=TEST_TOKEN)
 class ApiTests(TestCase):
     def setUp(self):
         self.member = Member.objects.create(discord_id="111", display_name="Test")
@@ -277,32 +277,6 @@ class ApiTests(TestCase):
                              content_type="application/json", **self.auth(self.admin))
         self.assertEqual(r.status_code, 201)
 
-    # ---- discord oauth ----
-
-    @override_settings(DISCORD_CLIENT_ID="cid", DISCORD_CLIENT_SECRET="secret")  # noqa: S105
-    def test_oauth_callback_creates_member(self):
-        import json as _json
-        from unittest.mock import patch
-        fake_user = {"id": "555", "username": "newbie", "global_name": "Newbie", "avatar": None}
-        with patch("skills.auth_discord.urllib.request.urlopen") as mock_open:
-            mock_open.return_value.__enter__.return_value.read.side_effect = [
-                b'{"access_token": "at"}',
-                _json.dumps(fake_user).encode(),
-            ]
-            from django.core import signing
-            from skills.auth_discord import STATE_SALT
-            state = "abc123"
-            signed = signing.TimestampSigner(salt=STATE_SALT).sign(state)
-            self.client.cookies["oauth_state"] = signed
-            r = self.client.get(f"/api/auth/discord/callback/?code=c&state={state}")
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(Member.objects.filter(discord_id="555").count(), 1)
-        self.assertIn("token", r.json())
-
-    def test_oauth_login_not_configured(self):
-        r = self.client.get("/api/auth/discord/login/")
-        self.assertEqual(r.status_code, 503)
-
 
 class ServiceTests(TestCase):
     def setUp(self):
@@ -335,7 +309,7 @@ PLAIN_STATIC = {"default": {"BACKEND": "django.core.files.storage.FileSystemStor
                 "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}
 
 
-@override_settings(SKILL_TRACKER_TOKEN=TEST_TOKEN, DISCORD_ADMIN_IDS="999", LEADERSHIP_GROUPS=["Leadership"], STORAGES=PLAIN_STATIC)
+@override_settings(SKILL_TRACKER_TOKEN=TEST_TOKEN, LEADERSHIP_GROUPS=["Leadership"], STORAGES=PLAIN_STATIC)
 class PointsAuthorisationTests(TestCase):
     """Audit SKL-4: members claim their own points (pending); leadership and services award."""
 

@@ -3,7 +3,7 @@
 Polling only (the directory has no webhooks). Members are archived, never deleted.
 """
 import logging
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 import requests
 from django.conf import settings
@@ -51,7 +51,9 @@ def _apply(person: dict, info: dict | None) -> tuple[Member, str]:
     """Upsert one person; returns (member, "created"|"updated"). `info` is the v1 record or None."""
     did = str(person["id"])
     email = (person.get("email") or "").strip()
-    discord_id = str(person.get("discordUserId") or "") or None
+    # Only a Discord account the member proved in Directory ("Connect Discord") is theirs;
+    # an admin-typed username's looked-up id is not identity.
+    discord_id = (str(person.get("discordUserId") or "") or None) if person.get("discordLinkedAt") else None
     member = Member.objects.filter(directory_id=did).first()
     if not member and discord_id:
         member = Member.objects.filter(discord_id=discord_id, directory_id__isnull=True).first()
@@ -66,7 +68,7 @@ def _apply(person: dict, info: dict | None) -> tuple[Member, str]:
         discord_id = None
     if discord_id:
         member.discord_id = discord_id
-    if person.get("discordUsername"):
+    if discord_id and person.get("discordUsername"):
         member.discord_username = person["discordUsername"]
     if email:
         member.email = email
@@ -124,7 +126,7 @@ def sync_directory() -> dict:
 
 
 def sync_person_by_email(email: str) -> Member | None:
-    """Pull one person from the directory (first login before the next full sync). None if unknown/unreachable."""
+    """Pull one person by email. Dev login only (DEV_LOGIN_EMAIL); sign-in uses the Authentik sub."""
     if not email:
         return None
     try:
@@ -134,3 +136,35 @@ def sync_person_by_email(email: str) -> Member | None:
     if not info or info.get("accountKind") == "role" or not info.get("id"):
         return None
     return _apply(info, info)[0]
+
+
+def sync_person_by_sub(sub: str) -> Member | None:
+    """Pull one person from the directory by Authentik `sub` and record the sub on them.
+
+    None when Directory has no such person (or it's a shared role account). Raises
+    DirectoryError when Directory can't be asked, so the caller can fall back.
+    """
+    if not sub:
+        return None
+    session = _session()
+    try:
+        r = session.get(f"{settings.DIRECTORY_URL}/api/v1/users/{quote(sub, safe='')}",
+                        params={"by": "authentik"}, timeout=TIMEOUT)
+    except requests.RequestException as exc:
+        raise DirectoryError(f"directory lookup failed: {type(exc).__name__}") from exc
+    if r.status_code == 404:
+        return None
+    try:
+        r.raise_for_status()
+        info = r.json()
+    except (requests.RequestException, ValueError) as exc:
+        raise DirectoryError(f"directory lookup failed: {type(exc).__name__}") from exc
+    if not isinstance(info, dict) or info.get("accountKind") == "role" or not info.get("id"):
+        return None
+    with transaction.atomic():
+        member = _apply(info, info)[0]
+        Member.objects.filter(authentik_sub=sub).exclude(pk=member.pk).update(authentik_sub=None)
+        if member.authentik_sub != sub:
+            member.authentik_sub = sub
+            member.save(update_fields=["authentik_sub"])
+    return member
