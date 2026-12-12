@@ -15,8 +15,9 @@
 the app's places, then Help, Apps and you top-right. On phones the places move to the bottom bar.{% endcomment %}
 <header class="top">
   <div class="top__in">
-    <a class="brand" href="{% url 'roster' %}" aria-label="Skills home">
-      <img class="brand__logo" src="{% static 'skills/ma-logo.svg' %}" alt="Monash Automation" width="131" height="28">
+    {# The Monash Automation logo goes to the Automation Dashboard; the app name to Skills' home. #}
+    <a class="brand" href="https://dash.monashautomation.com" aria-label="Monash Automation dashboard">
+      <img class="brand__logo" src="{% static 'skills/ma-logo.svg' %}" alt="" width="131" height="28">
       <img class="brand__mark" src="{% static 'skills/ma-mark.svg' %}" alt="" width="32" height="32">
     </a>
     <a class="brand__name" href="{% url 'roster' %}">Skills</a>
