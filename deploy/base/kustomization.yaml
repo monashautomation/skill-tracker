@@ -5,6 +5,7 @@ resources:
   - migration-job.yaml
   - sync-directory-cronjob.yaml
   - postgres.yaml
+  - cronjob-backup.yaml
   - external-secrets.yaml
   - ingress.yaml
   - configmap.yaml

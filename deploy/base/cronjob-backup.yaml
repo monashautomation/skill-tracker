@@ -1,0 +1,80 @@
+# Nightly pg_dump of the Skill tracker database to its own volume, 14 days kept. The volume is on the
+# same TrueNAS as the database, so this covers a bad upgrade, a broken database or a mistake, not
+# losing the NAS. The volume stays if Argo CD stops managing it; deleting the namespace deletes it.
+# A failed night shows as a failed Job (alerts in Discord) and never removes older backups.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: skills-backups
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: nfs-client
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: skills-backup
+spec:
+  schedule: "20 3 * * *"
+  timeZone: Australia/Melbourne
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels: { app: skills-backup }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: dump
+              image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  umask 077
+                  rm -f /backup/*.part
+                  f="/backup/skills-$(date +%Y-%m-%d).dump"
+                  pg_dump --format=custom --no-owner --no-privileges --file="$f.part"
+                  # Read the dump back before keeping it: a cut-off file fails here.
+                  pg_restore --file=/dev/null "$f.part"
+                  mv "$f.part" "$f"
+                  find /backup -maxdepth 1 -name 'skills-*.dump' -mtime +14 -delete
+                  ls -l /backup
+              env:
+                - { name: PGHOST, value: skills-postgres }
+                # Wait for a database that is restarting instead of failing at once.
+                - { name: PGCONNECT_TIMEOUT, value: "30" }
+                - { name: PGDATABASE, value: skills }
+                - name: PGUSER
+                  valueFrom: { secretKeyRef: { name: skills-postgres-secrets, key: POSTGRES_USER } }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: skills-postgres-secrets, key: POSTGRES_PASSWORD } }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 256Mi }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          volumes:
+            - name: backup
+              persistentVolumeClaim: { claimName: skills-backups }
