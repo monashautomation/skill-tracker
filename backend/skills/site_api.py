@@ -39,6 +39,7 @@ def api_key_create(request):
         key_hash=hashlib.sha256(raw.encode()).hexdigest(),
     )
     request.session["new_api_key"] = raw
+    messages.success(request, "API key created")
     return redirect("api_keys")
 
 
@@ -48,5 +49,7 @@ def api_key_revoke(request, pk):
     if not request.member.is_admin:
         return HttpResponseForbidden("Admins only.")
     if ApiKey.objects.filter(pk=pk, revoked_at__isnull=True).update(revoked_at=timezone.now()):
-        messages.success(request, "Key revoked.")
+        messages.success(request, "API key revoked")
+    else:
+        messages.info(request, "That key was already revoked")
     return redirect("api_keys")

@@ -182,6 +182,16 @@ class KeyPageTests(TestCase):
         self.assertIsNotNone(key.revoked_at)
         self.assertEqual(self.client.get("/api/people/", HTTP_X_API_KEY=raw).status_code, 401)
 
+    def test_create_and_revoke_are_confirmed(self):
+        s = self.client.session
+        s["member_id"] = self.admin.pk
+        s.save()
+        r = self.client.post("/api-keys/create/", {"name": "Bot", "scope": "read"}, follow=True)
+        self.assertContains(r, "API key created")
+        url = f"/api-keys/{ApiKey.objects.get(name='Bot').pk}/revoke/"
+        self.assertContains(self.client.post(url, follow=True), "API key revoked")
+        self.assertContains(self.client.post(url, follow=True), "That key was already revoked")
+
     def test_create_validation(self):
         self.login(self.admin)
         self.client.post("/api-keys/create/", {"name": "", "scope": "read"})
