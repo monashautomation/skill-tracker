@@ -305,7 +305,7 @@ def skill_save(request, pk):
         upsert_skill_items(target, [{"name": name, "category": category, "level": level,
                                      "wants_to_learn": request.POST.get("wants_to_learn") == "on"}],
                            actor=request.member, source=MemberSkill.SOURCE_MANUAL)
-        messages.success(request, f"Saved {name}.")
+        messages.success(request, f"{name} saved")
     return redirect("profile", pk)
 
 
@@ -317,7 +317,10 @@ def skill_remove(request, pk, skill_id):
         messages.error(request, "You can't edit this person's skills.")
     elif _editable_target(request, pk) is not None:
         deleted, _ = MemberSkill.objects.filter(member=target, skill_id=skill_id).delete()
-        messages.success(request, "Skill removed." if deleted else "That skill was already gone.")
+        if deleted:
+            messages.success(request, "Skill removed")
+        else:
+            messages.info(request, "That skill was already gone")
     return redirect("profile", pk)
 
 
@@ -346,7 +349,7 @@ def ratings_save(request, pk):
         setattr(rating, axis, v)
     rating.updated_by = request.member
     rating.save()
-    messages.success(request, "Ratings updated.")
+    messages.success(request, "Ratings saved")
     return redirect("profile", pk)
 
 
@@ -359,8 +362,10 @@ def induction_request(request):
         messages.error(request, "Pick an induction from the list.")
     else:
         ind, created = Induction.objects.get_or_create(member=request.member, induction_type=itype)
-        messages.success(request, f"Requested {itype.name}." if created
-                         else f"{itype.name} is already {ind.status}.")
+        if created:
+            messages.success(request, f"{itype.name} requested")
+        else:
+            messages.info(request, f"{itype.name} is already {ind.status}")
     if request.POST.get("back") == "inductions":
         return redirect("inductions")
     return redirect("profile", request.member.pk)
@@ -382,7 +387,7 @@ def induction_review(request, pk):
     if notes:
         ind.notes = notes
     ind.save()
-    messages.success(request, f"{ind.induction_type.name} for {ind.member}: {decision}.")
+    messages.success(request, f"{ind.induction_type.name} for {ind.member} {decision}")
     return redirect("inductions")
 
 
@@ -393,7 +398,7 @@ def points_submit(request):
     form = _points_form(request)
     if form:
         submit_points_claim(member=request.member, points=form[0], description=form[1])
-        messages.success(request, "Submitted. Your points count once leadership approves them.")
+        messages.success(request, "Points submitted. They count once leadership approves them")
     return redirect("points")
 
 
@@ -411,7 +416,7 @@ def points_award(request):
     elif form:
         award_points(member=target, source=PointsEntry.SOURCE_MANUAL, points=form[0],
                      description=form[1], logged_by=request.member)
-        messages.success(request, f"Awarded {form[0]} points to {target}.")
+        messages.success(request, f"Awarded {form[0]} points to {target}")
     return redirect("points")
 
 
@@ -430,7 +435,7 @@ def points_review(request, pk):
         messages.error(request, "Someone else in leadership needs to review your own submission.")
     elif review_points_claim(claim, decision=decision, reviewer=request.member,
                              note=request.POST.get("note", "").strip()):
-        messages.success(request, f"{claim.member}'s {claim.points} points: {decision}.")
+        messages.success(request, f"{claim.member}'s {claim.points} points {decision}")
     else:
         messages.error(request, "That submission was already reviewed.")
     return redirect("points")
@@ -444,7 +449,7 @@ def directory_sync_now(request):
         return redirect("roster")
     try:
         c = sync_directory()
-        messages.success(request, "Directory synced: " + ", ".join(f"{v} {k}" for k, v in c.items()) + ".")
+        messages.success(request, "Directory synced: " + ", ".join(f"{v} {k}" for k, v in c.items()))
     except DirectoryError as exc:
         messages.error(request, f"Directory sync failed: {exc}")
     return redirect("roster")

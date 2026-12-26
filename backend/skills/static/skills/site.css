@@ -149,10 +149,25 @@ form.inline { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margi
 form.inline label { flex: 1 1 220px; }
 
 /* messages */
-.msgs { display: grid; gap: 8px; margin-bottom: 24px; }
-.msg { background: var(--canvas); border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 12px 16px; }
-.msg--error { border-left-color: var(--danger); }
-.msg--error::before { content: "Not saved. "; font-weight: 600; }
+.msgs {
+  position: fixed; right: 24px; bottom: 24px; z-index: 50; display: grid; gap: 8px; width: min(356px, calc(100vw - 32px));
+  margin: 0; padding: 0; list-style: none; pointer-events: none;
+}
+.msg {
+  display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 16px; pointer-events: auto;
+  background: var(--canvas); border: 1px solid var(--line-hi); border-left: 3px solid var(--accent);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%); animation: msg-out 300ms 5s forwards;
+}
+.msg:hover, .msg:focus-within { animation-play-state: paused; }
+.msg > span { flex: 1; min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
+.msg__close { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+.msg__close:hover { color: var(--fg); }
+.msg__close:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -4px; }
+@keyframes msg-out { to { opacity: 0; visibility: hidden; } }
+/* Clear of the bottom bar phones have. */
+@media (max-width: 767px) { .msgs { right: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); } }
+.msg--error { border-left-color: var(--danger); animation: none; }
+.msg--error > span::before { content: "Not saved. "; font-weight: 600; }
 
 /* page head, filters */
 .pagehead { margin-bottom: 28px; display: grid; gap: 10px; }

@@ -42,11 +42,6 @@ the app's places, then Help, Apps and you top-right. On phones the places move t
   </div>
 </header>
 <main id="main" class="wrap">
-  {% if messages %}
-  <ul class="msgs" role="status">
-    {% for m in messages %}<li class="msg msg--{{ m.level_tag }}">{{ m }}</li>{% endfor %}
-  </ul>
-  {% endif %}
   {% block content %}{% endblock %}
 </main>
 {% if request.member.is_admin %}
@@ -65,6 +60,32 @@ the app's places, then Help, Apps and you top-right. On phones the places move t
   <a href="{% url 'points' %}" {% if request.resolver_match.url_name == 'points' %}aria-current="page"{% endif %}>Points</a>
   <a href="{% url 'inductions' %}" {% if request.resolver_match.url_name == 'inductions' %}aria-current="page"{% endif %}>Inductions</a>
 </nav>
+{% endif %}
+{% if messages %}
+{# Toasts, bottom right like every MA app: confirmations fade by themselves, errors stay until closed. #}
+<ul class="msgs" role="status">
+  {% for m in messages %}<li class="msg msg--{{ m.level_tag }}"><span>{{ m }}</span></li>{% endfor %}
+</ul>
+<script>
+  // Screen readers only announce what is added to a status region after load, so the items go back in a
+  // moment later, each with a close button. Without JavaScript they still show.
+  (function () {
+    var list = document.querySelector(".msgs"), items = Array.from(list.children);
+    list.replaceChildren();
+    setTimeout(function () {
+      items.forEach(function (item) {
+        var close = document.createElement("button");
+        close.type = "button";
+        close.className = "msg__close";
+        close.setAttribute("aria-label", "Dismiss");
+        close.textContent = "\u00d7";
+        close.addEventListener("click", function () { item.remove(); });
+        item.append(close);
+        list.append(item);
+      });
+    }, 100);
+  })();
+</script>
 {% endif %}
 {% block scripts %}{% endblock %}
   <script src="https://dash.monashautomation.com/embed/app-switcher.js" defer></script>

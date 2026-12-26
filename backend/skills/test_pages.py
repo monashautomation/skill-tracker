@@ -124,6 +124,31 @@ class PageTests(TestCase):
         self.client.post(f"{url}{ms.skill_id}/remove/")
         self.assertFalse(MemberSkill.objects.exists())
 
+    def flash(self, url, data=None):
+        """POST, then the (level, text) of each message the next page shows."""
+        r = self.client.post(url, data or {}, follow=True)
+        return [(m.level_tag, str(m)) for m in r.context["messages"]]
+
+    def test_every_save_is_confirmed(self):
+        itype = InductionType.objects.create(name="Makerspace")
+        self.login(self.admin)
+        url = f"/people/{self.alice.pk}"
+        self.assertEqual(self.flash(f"{url}/skills/", {"name": "CAD", "level": "3"}), [("success", "CAD saved")])
+        skill = MemberSkill.objects.get(member=self.alice).skill_id
+        self.assertEqual(self.flash(f"{url}/skills/{skill}/remove/"), [("success", "Skill removed")])
+        self.assertEqual(self.flash(f"{url}/skills/{skill}/remove/"), [("info", "That skill was already gone")])
+        self.assertEqual(self.flash(f"{url}/ratings/", {a: "5" for a in SkillRating.AXES}),
+                         [("success", "Ratings saved")])
+        self.assertEqual(self.flash("/inductions/request/", {"induction_type": itype.pk}),
+                         [("success", "Makerspace requested")])
+        self.assertEqual(self.flash("/inductions/request/", {"induction_type": itype.pk}),
+                         [("info", "Makerspace is already pending")])
+
+    def test_a_refused_save_shows_an_error_only(self):
+        self.login(self.alice)
+        [(level, _)] = self.flash(f"/people/{self.bob.pk}/skills/", {"name": "CAD", "level": "3"})
+        self.assertEqual(level, "error")
+
     def test_invalid_skill_rejected_and_lead_can_edit_others(self):
         self.login(self.alice)
         self.client.post(f"/people/{self.alice.pk}/skills/", {"name": "CAD", "level": "9"})
